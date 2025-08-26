@@ -239,14 +239,6 @@ class _AuctionDetailPageState extends State<AuctionDetailPage>
       children: [
         Row(
           children: [
-            Expanded(
-              child: InfoCard(
-                title: 'Kategori',
-                value: _auctionData!.kategori ?? 'Tidak ada kategori',
-                icon: Icons.category,
-                color: Colors.blue,
-              ),
-            ),
             const SizedBox(width: 12),
             Expanded(
               child: InfoCard(

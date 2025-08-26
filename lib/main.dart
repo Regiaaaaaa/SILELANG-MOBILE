@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:silelang/screens/dashboard_screen.dart';
+import 'package:silelang/screens/profile_page.dart';
 import 'screens/splash_screen.dart';
 import 'screens/login_page.dart';
+
+// simpan navigatorKey di global scope
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   runApp(const MyApp());
@@ -13,12 +18,13 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      // Paksa selalu ke splash screen dengan navigatorKey
-      navigatorKey: GlobalKey<NavigatorState>(),
-      home: const AppRoot(), // Wrapper untuk force reset
+      navigatorKey: navigatorKey, // pakai navigatorKey yang global
+      home: const AppRoot(), 
       routes: {
         '/splash': (context) => const SplashScreen(),
-        '/login': (context) => const LoginScreen(),
+        '/login': (context) => const LoginScreen(), // pastikan nama class huruf besar
+        '/dashboard': (context) => const DashboardPage(),
+        '/profile': (context) => const ProfilePage(),
       },
     );
   }
@@ -38,8 +44,8 @@ class _AppRootState extends State<AppRoot> {
     super.initState();
     // Force clear navigation stack dan mulai dari splash
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Clear semua route yang mungkin tersisa dari hot reload
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      navigatorKey.currentState?.pushReplacementNamed('/splash');
     });
   }
 

@@ -105,6 +105,12 @@ class AuctionItem {
   int get hashCode =>
       namaBarang.hashCode ^ status.hashCode ^ hargaAwal.hashCode;
 
+  get hargaSaatIni => null;
+
+  get penawarCount => null;
+
+  get jumlahPenawar => null;
+
   AuctionItem copyWith({
     String? namaBarang,
     String? deskripsi,
