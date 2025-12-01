@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'EditProfilepage.dart';
 
 void main() {
   runApp(const MyApp());
@@ -20,7 +19,6 @@ class MyApp extends StatelessWidget {
       routes: {
         '/login': (context) => const LoginPage(),
         '/profile': (context) => const ProfilePage(),
-        '/edit_profile': (context) => const EditProfilePage(),
       },
     );
   }
@@ -43,9 +41,16 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _login() async {
     final prefs = await SharedPreferences.getInstance();
+
+    // Simpan sesuai input user
     await prefs.setString('username', _usernameController.text);
     await prefs.setString('phone_number', _phoneController.text);
     await prefs.setString('email', _emailController.text);
+
+    // Debug log
+  print('Saved username: ${_usernameController.text}');
+  print('Saved phone: ${_phoneController.text}');
+  print('Saved email: ${_emailController.text}');
 
     if (mounted) {
       Navigator.of(context).pushReplacementNamed('/profile');
@@ -72,6 +77,7 @@ class _LoginPageState extends State<LoginPage> {
             TextField(
               controller: _emailController,
               decoration: const InputDecoration(labelText: "Email"),
+              keyboardType: TextInputType.emailAddress,
             ),
             const SizedBox(height: 20),
             ElevatedButton(
@@ -89,7 +95,7 @@ class _LoginPageState extends State<LoginPage> {
 /// PROFILE PAGE
 /// =======================
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({Key? key}) : super(key: key);
+  const ProfilePage({super.key});
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -156,7 +162,7 @@ class _ProfilePageState extends State<ProfilePage> {
             style: const TextStyle(
                 fontWeight: FontWeight.bold, fontSize: 16)),
         subtitle: Text(subtitle,
-            style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+            style: const TextStyle(color: Colors.grey, fontSize: 14)),
       ),
     );
   }
@@ -178,43 +184,49 @@ class _ProfilePageState extends State<ProfilePage> {
                 children: [
                   /// Header
                   Container(
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.blue, Colors.lightBlueAccent],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                      borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(30),
-                        bottomRight: Radius.circular(30),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 20),
-                        const CircleAvatar(
-                          radius: 50,
-                          backgroundImage:
-                              NetworkImage('https://via.placeholder.com/150'),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _username ?? 'Guest',
-                          style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white),
-                        ),
-                        const SizedBox(height: 8),
-                        Text('Member SI-LELANG',
-                            style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.white.withOpacity(0.9))),
-                        const SizedBox(height: 30),
-                      ],
-                    ),
-                  ),
+  width: double.infinity,
+  decoration: const BoxDecoration(
+    gradient: LinearGradient(
+      colors: [Colors.blue, Colors.lightBlueAccent],
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+    ),
+    borderRadius: BorderRadius.only(
+      bottomLeft: Radius.circular(30),
+      bottomRight: Radius.circular(30),
+    ),
+  ),
+  child: Column(
+    children: [
+      const SizedBox(height: 20),
+      CircleAvatar(
+        radius: 50,
+        backgroundColor: Colors.white.withOpacity(0.2),
+        child: _username != null && _username!.isNotEmpty
+            ? Text(
+                _username![0].toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.person, size: 50, color: Colors.white),
+      ),
+      const SizedBox(height: 16),
+      Text(
+        _username ?? 'Guest',
+        style: const TextStyle(
+            fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+      ),
+      const SizedBox(height: 8),
+      Text('Member SI-LELANG',
+          style: TextStyle(
+              fontSize: 16, color: Colors.white.withOpacity(0.9))),
+      const SizedBox(height: 30),
+    ],
+  ),
+),
 
                   const SizedBox(height: 20),
 
@@ -237,99 +249,55 @@ class _ProfilePageState extends State<ProfilePage> {
 
                   const SizedBox(height: 20),
 
-                  /// Actions
-                  ListTile(
-                    leading: const Icon(Icons.edit, color: Colors.blue),
-                    title: const Text("Edit Profile"),
-                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                    onTap: () async {
-                      await Navigator.pushNamed(context, '/edit_profile');
-                      _loadUserData(); // refresh setelah edit
-                    },
+                  /// Logout action
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.grey.withOpacity(0.1),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: ListTile(
+                      leading: const Icon(Icons.logout, color: Colors.red),
+                      title: const Text("Logout",
+                          style: TextStyle(color: Colors.red)),
+                      onTap: () async {
+                        final shouldLogout = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Konfirmasi'),
+                            content: const Text('Yakin ingin logout?'),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(context, false),
+                                child: const Text('Batal'),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pop(context, true),
+                                child: const Text('Logout'),
+                              ),
+                            ],
+                          ),
+                        );
+
+                        if (shouldLogout == true) {
+                          _logout();
+                        }
+                      },
+                    ),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Colors.red),
-                    title: const Text("Logout",
-                        style: TextStyle(color: Colors.red)),
-                    onTap: _logout,
-                  ),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
-    );
-  }
-}
-
-/// =======================
-/// EDIT PROFILE PAGE
-/// =======================
-class EditProfilePage extends StatefulWidget {
-  const EditProfilePage({super.key});
-
-  @override
-  State<EditProfilePage> createState() => _EditProfilePageState();
-}
-
-class _EditProfilePageState extends State<EditProfilePage> {
-  final TextEditingController _usernameController = TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUserData();
-  }
-
-  Future<void> _loadUserData() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      _usernameController.text = prefs.getString('username') ?? '';
-      _phoneController.text = prefs.getString('phone_number') ?? '';
-      _emailController.text = prefs.getString('email') ?? '';
-    });
-  }
-
-  Future<void> _saveProfile() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('username', _usernameController.text);
-    await prefs.setString('phone_number', _phoneController.text);
-    await prefs.setString('email', _emailController.text);
-
-    if (mounted) {
-      Navigator.pop(context); // kembali ke ProfilePage
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Edit Profile")),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            TextField(
-              controller: _usernameController,
-              decoration: const InputDecoration(labelText: "Username"),
-            ),
-            TextField(
-              controller: _phoneController,
-              decoration: const InputDecoration(labelText: "Nomor Telepon"),
-              keyboardType: TextInputType.phone,
-            ),
-            TextField(
-              controller: _emailController,
-              decoration: const InputDecoration(labelText: "Email"),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _saveProfile,
-              child: const Text("Simpan"),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

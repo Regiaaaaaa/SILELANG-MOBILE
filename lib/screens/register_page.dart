@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -45,41 +46,48 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
   }
 
   void _register() async {
-    if (_nameController.text.isEmpty ||
-        _emailController.text.isEmpty ||
-        _phoneController.text.isEmpty ||
-        _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all the fields")),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    try {
-      final result = await AuthService().register(
-        _nameController.text,
-        _emailController.text,
-        _passwordController.text,
-        _phoneController.text,
-      );
-
-      print("Register success: $result");
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Registration successful")),
-      );
-
-      Navigator.pushReplacementNamed(context, '/login');
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
-    } finally {
-      setState(() => _isLoading = false);
-    }
+  if (_nameController.text.isEmpty ||
+      _emailController.text.isEmpty ||
+      _phoneController.text.isEmpty ||
+      _passwordController.text.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Please fill all the fields")),
+    );
+    return;
   }
+
+  setState(() => _isLoading = true);
+
+  try {
+    final result = await AuthService().register(
+      _nameController.text,
+      _emailController.text,
+      _passwordController.text,
+      _phoneController.text,
+    );
+
+    print("Register success: $result");
+
+    // ✅ Simpan data user ke SharedPreferences
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('username', _nameController.text);
+    await prefs.setString('email', _emailController.text);
+    await prefs.setString('phone_number', _phoneController.text);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Registration successful")),
+    );
+
+    // ✅ Arahkan langsung ke halaman login
+    Navigator.pushReplacementNamed(context, '/login');
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(e.toString())),
+    );
+  } finally {
+    setState(() => _isLoading = false);
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -315,7 +323,7 @@ class _RegisterScreenState extends State<RegisterScreen> with TickerProviderStat
                                   fontSize: 15,
                                   fontWeight: FontWeight.w400,
                                 ),
-                                children: [
+                                children: const [
                                   TextSpan(
                                     text: "Login",
                                     style: TextStyle(

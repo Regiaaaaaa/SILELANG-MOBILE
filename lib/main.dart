@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:silelang/screens/dashboard_screen.dart';
-import 'package:silelang/screens/profile_page.dart';
+
+// Import semua screen
 import 'screens/splash_screen.dart';
 import 'screens/login_page.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/profile_page.dart';
+import 'screens/tambah_data.dart';
+import 'screens/history.dart';
+import 'screens/notifikasi.dart'; // ✅ Tambah ini
 
-// simpan navigatorKey di global scope
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
@@ -17,20 +21,46 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'SI-LELANG',
       debugShowCheckedModeBanner: false,
-      navigatorKey: navigatorKey, // pakai navigatorKey yang global
-      home: const AppRoot(), 
+      navigatorKey: navigatorKey,
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+        fontFamily: 'Roboto',
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.blue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blue,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+            ),
+          ),
+        ),
+      ),
+      home: const AppRoot(),
       routes: {
         '/splash': (context) => const SplashScreen(),
-        '/login': (context) => const LoginScreen(), // pastikan nama class huruf besar
+        '/login': (context) => const LoginScreen(),
         '/dashboard': (context) => const DashboardPage(),
         '/profile': (context) => const ProfilePage(),
+        '/tambah': (context) => const TambahDataPage(),
+        '/history': (context) => const HistoryPage(),
+        '/notifikasi': (context) => const NotifikasiPage(), // ✅ Route notifikasi
+      },
+      onUnknownRoute: (settings) {
+        return MaterialPageRoute(
+          builder: (context) => const SplashScreen(),
+        );
       },
     );
   }
 }
 
-// Wrapper class untuk memaksa selalu mulai dari splash
 class AppRoot extends StatefulWidget {
   const AppRoot({super.key});
 
@@ -42,15 +72,26 @@ class _AppRootState extends State<AppRoot> {
   @override
   void initState() {
     super.initState();
-    // Force clear navigation stack dan mulai dari splash
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      navigatorKey.currentState?.popUntil((route) => route.isFirst);
-      navigatorKey.currentState?.pushReplacementNamed('/splash');
+      _navigateToSplash();
     });
+  }
+
+  void _navigateToSplash() {
+    if (navigatorKey.currentState != null) {
+      navigatorKey.currentState!.pushNamedAndRemoveUntil(
+        '/splash',
+        (Route<dynamic> route) => false,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return const SplashScreen();
+    return const Scaffold(
+      body: Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
   }
 }

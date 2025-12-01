@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DashboardService {
-  // Ganti dengan base URL API Anda
+  // Base URL API - sesuaikan dengan server Anda
   static const String baseUrl = 'http://127.0.0.1:8000';
 
   /// Get semua barang lelang aktif
@@ -15,41 +15,47 @@ class DashboardService {
       final response = await http.get(
         Uri.parse('$baseUrl/api/barang-lelang'),
         headers: {
-          'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
         },
       );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         
-        // Filter hanya barang dengan status 'aktif' atau 'disetujui'
-        List<Map<String, dynamic>> allItems = List<Map<String, dynamic>>.from(data['data'] ?? data);
-        List<Map<String, dynamic>> activeItems = allItems.where((item) {
-          String status = (item['status'] ?? '').toLowerCase();
-          return status == 'aktif' || status == 'disetujui' || status == 'active';
-        }).toList();
-
-        // Tambahin full URL untuk gambar - handle array gambar
-        for (var item in activeItems) {
-          if (item['gambar'] != null) {
-            if (item['gambar'] is List) {
-              // Gambar berupa array (sesuai Laravel validation)
-              item['gambar'] = (item['gambar'] as List)
-                  .map((g) => "$baseUrl/public/storage/gambar/$g")
-                  .toList();
-            } else if (item['gambar'] is String) {
-              // Fallback jika masih ada yang berupa string
-              String gambarString = item['gambar'] as String;
-              if (gambarString.isNotEmpty && !gambarString.startsWith('http')) {
-                item['gambar'] = "$baseUrl/public/storage/gambar/$gambarString";
-              }
+        // Pastikan data dalam format yang benar
+        final rawData = data['data'] ?? data;
+        List<Map<String, dynamic>> allItems = [];
+        
+        if (rawData is List) {
+          allItems = List<Map<String, dynamic>>.from(rawData);
+        } else if (rawData is Map) {
+          // Jika data berupa object, ambil nilai yang berupa list
+          for (var value in rawData.values) {
+            if (value is List) {
+              allItems = List<Map<String, dynamic>>.from(value);
+              break;
             }
           }
+        }
+
+        // Filter hanya barang dengan status 'aktif' atau 'disetujui'
+        List<Map<String, dynamic>> activeItems = allItems.where((item) {
+          if (item == null) return false;
+          String status = (item['status'] ?? '').toString().toLowerCase();
+          return status == 'aktif' || 
+                 status == 'disetujui' || 
+                 status == 'active' || 
+                 status == 'approved';
+        }).toList();
+
+        // Process gambar URLs
+        for (var item in activeItems) {
+          item['gambar'] = _processImageUrls(item['gambar']);
           
           // Debug print untuk melihat data gambar
-          print('Item: ${item['nama_barang']}');
+          print('Item: ${item['nama_barang'] ?? 'Unknown'}');
           print('Gambar: ${item['gambar']}');
         }
 
@@ -66,6 +72,7 @@ class DashboardService {
         };
       }
     } catch (e) {
+      print('Error in getActiveAuctions: $e');
       return {
         'success': false,
         'data': [],
@@ -74,7 +81,67 @@ class DashboardService {
     }
   }
 
-  // Get detail barang lelang
+  /// Process image URLs dari berbagai format
+  dynamic _processImageUrls(dynamic gambar) {
+    if (gambar == null) return null;
+
+    try {
+      if (gambar is List) {
+        // Gambar berupa array
+        return gambar.map((g) {
+          if (g == null) return null;
+          String imageUrl = g.toString();
+          return _buildFullImageUrl(imageUrl);
+        }).where((url) => url != null).toList();
+      } else if (gambar is String) {
+        // Gambar berupa string
+        if (gambar.isEmpty || gambar.toLowerCase() == 'null') {
+          return null;
+        }
+        
+        // Cek jika string berupa JSON array
+        if (gambar.startsWith('[') && gambar.endsWith(']')) {
+          try {
+            List<dynamic> parsed = json.decode(gambar);
+            return parsed.map((g) => _buildFullImageUrl(g.toString()))
+                        .where((url) => url != null)
+                        .toList();
+          } catch (e) {
+            // Jika gagal parse sebagai JSON, treat sebagai string biasa
+            return _buildFullImageUrl(gambar);
+          }
+        } else {
+          return _buildFullImageUrl(gambar);
+        }
+      }
+    } catch (e) {
+      print('Error processing image URLs: $e');
+    }
+    
+    return gambar; // Return original jika tidak bisa diprocess
+  }
+
+  /// Build full image URL
+  String? _buildFullImageUrl(String imageUrl) {
+    if (imageUrl.isEmpty || imageUrl.toLowerCase() == 'null') {
+      return null;
+    }
+
+    // Jika sudah full URL, return as is
+    if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+      return imageUrl;
+    }
+
+    // Clean up the path
+    String cleanPath = imageUrl
+        .replaceAll(RegExp(r'^[/\\]*'), '') // Remove leading slashes
+        .replaceAll('\\', '/'); // Replace backslashes with forward slashes
+
+    // Build full URL
+    return '$baseUrl/storage/$cleanPath';
+  }
+
+  /// Get detail barang lelang
   Future<Map<String, dynamic>> getAuctionDetail(int id) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -83,28 +150,18 @@ class DashboardService {
       final response = await http.get(
         Uri.parse('$baseUrl/api/barang-lelang/$id'),
         headers: {
-          'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          if (token != null) 'Authorization': 'Bearer $token',
         },
       );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         
-        // Fix gambar URL untuk detail juga
         var itemData = data['data'] ?? data;
-        if (itemData['gambar'] != null) {
-          if (itemData['gambar'] is List) {
-            itemData['gambar'] = (itemData['gambar'] as List)
-                .map((g) => "$baseUrl/public/storage/gambar/$g")
-                .toList();
-          } else if (itemData['gambar'] is String) {
-            String gambarString = itemData['gambar'] as String;
-            if (gambarString.isNotEmpty && !gambarString.startsWith('http')) {
-              itemData['gambar'] = "$baseUrl/public/storage/gambar/$gambarString";
-            }
-          }
+        if (itemData != null && itemData is Map<String, dynamic>) {
+          itemData['gambar'] = _processImageUrls(itemData['gambar']);
         }
         
         return {
@@ -120,6 +177,7 @@ class DashboardService {
         };
       }
     } catch (e) {
+      print('Error in getAuctionDetail: $e');
       return {
         'success': false,
         'data': null,
@@ -128,7 +186,7 @@ class DashboardService {
     }
   }
 
-  // Get highest bid untuk barang tertentu
+  /// Get highest bid untuk barang tertentu
   Future<Map<String, dynamic>> getHighestBid(int barangLelangId) async {
     try {
       final response = await http.get(
@@ -162,7 +220,7 @@ class DashboardService {
     }
   }
 
-  // Get bid history untuk barang tertentu
+  /// Get bid history untuk barang tertentu
   Future<Map<String, dynamic>> getBidHistory(int barangLelangId) async {
     try {
       final response = await http.get(
@@ -196,7 +254,7 @@ class DashboardService {
     }
   }
 
-  // Place bid (untuk user yang sudah login)
+  /// Place bid (untuk user yang sudah login)
   Future<Map<String, dynamic>> placeBid({
     required int barangLelangId,
     required int jumlahTawaran,
@@ -204,6 +262,14 @@ class DashboardService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
+
+      if (token == null) {
+        return {
+          'success': false,
+          'data': null,
+          'message': 'User not authenticated'
+        };
+      }
 
       final response = await http.post(
         Uri.parse('$baseUrl/api/user/penawaran'),
@@ -218,19 +284,19 @@ class DashboardService {
         }),
       );
 
+      final responseData = json.decode(response.body);
+
       if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = json.decode(response.body);
         return {
           'success': true,
-          'data': data['data'] ?? data,
-          'message': data['message'] ?? 'Bid berhasil ditempatkan'
+          'data': responseData['data'] ?? responseData,
+          'message': responseData['message'] ?? 'Bid berhasil ditempatkan'
         };
       } else {
-        final errorData = json.decode(response.body);
         return {
           'success': false,
           'data': null,
-          'message': errorData['message'] ?? 'Failed to place bid: ${response.statusCode}'
+          'message': responseData['message'] ?? 'Failed to place bid: ${response.statusCode}'
         };
       }
     } catch (e) {
@@ -242,11 +308,19 @@ class DashboardService {
     }
   }
 
-  // Get user's bidded items (dashboard user)
+  /// Get user's bidded items (dashboard user)
   Future<Map<String, dynamic>> getUserBiddedItems() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
+
+      if (token == null) {
+        return {
+          'success': false,
+          'data': [],
+          'message': 'User not authenticated'
+        };
+      }
 
       final response = await http.get(
         Uri.parse('$baseUrl/api/user/penawaran/my-bidded-items'),
@@ -280,11 +354,19 @@ class DashboardService {
     }
   }
 
-  // Get user's own bids
+  /// Get user's own bids
   Future<Map<String, dynamic>> getUserBids() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
+
+      if (token == null) {
+        return {
+          'success': false,
+          'data': [],
+          'message': 'User not authenticated'
+        };
+      }
 
       final response = await http.get(
         Uri.parse('$baseUrl/api/user/penawaran'),

@@ -11,7 +11,7 @@ class LoginScreen extends StatefulWidget {
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
-
+  
 class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -68,6 +68,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
 
     try {
       final response = await AuthService().login(email, password);
+      print('Login response: $response');
 
       if (response.containsKey('token') && response['token'] != null) {
         final token = response['token'];
@@ -75,9 +76,11 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('token', token);
 
-        // simpan email & username (username = email)
-        await prefs.setString('email', email);
-        await prefs.setString('username', email);
+        // simpan email, username, dan nomor telepon dari response server
+        final userData = response['user'] ?? {};
+        await prefs.setString('email', userData['email'] ?? email);
+        await prefs.setString('username', userData['username'] ?? email);
+        await prefs.setString('phone_number', userData['phone_number'] ?? 'Tidak tersedia');
 
         // jika remember me
         if (rememberMe) {

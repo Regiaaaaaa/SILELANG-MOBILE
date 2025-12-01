@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:silelang/models/history_item.dart';
+import 'package:silelang/services/notification_service.dart';
 import '../services/dashboard_service.dart';
 import '../models/auction_item.dart';
 import '../utils/auction_formatter.dart';
 import '../widgets/auction_detail_widgets.dart';
+import 'package:silelang/screens/history.dart'; // <-- biar HistoryItem dikenali
 
 class AuctionDetailPage extends StatefulWidget {
   final int auctionId;
@@ -123,6 +126,40 @@ class _AuctionDetailPageState extends State<AuctionDetailPage>
       _bidController.clear();
       _loadAuctionDetail();
       HapticFeedback.heavyImpact();
+
+      // ✅ Buat HistoryItem baru
+      final newHistory = HistoryItem(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        title: "Tawaran Barang: ${_auctionData?.namaBarang ?? ''}",
+        subtitle: "Tawaran anda berhasil",
+        amount: "-Rp $bidAmount",
+        timestamp: DateTime.now(),
+        type: HistoryType.purchase,
+        status: HistoryStatus.success,
+        referenceId: "BID-${widget.auctionId}-${DateTime.now().millisecondsSinceEpoch}",
+      );
+
+      // ✅ Tambahkan Notifikasi
+      NotificationService().addNotification(
+        NotificationItem(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          title: "Tawaran Berhasil",
+          message: "Anda berhasil menawar ${_auctionData?.namaBarang ?? ''} dengan Rp $bidAmount",
+          timestamp: DateTime.now(),
+        ),
+      );
+
+      // ✅ Tampilkan SnackBar Pop-up juga
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Notifikasi: Anda berhasil menawar ${_auctionData?.namaBarang ?? ''}"),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+  
+      // ✅ Kembalikan data ke halaman sebelumnya
+      Navigator.pop(context, newHistory);
     }
   }
 
